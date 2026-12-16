@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Media & Files Gateway</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    section { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; }
+    video, audio { width: 100%; margin-top: 1rem; }
+    li { margin: .3rem 0; cursor: pointer; }
+    label { display: block; margin: .3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Медиа- и файловый шлюз</h1>
+
+  <section>
+    <h2>Плеер</h2>
+    <ul id="mediaList"></ul>
+    <div id="player"></div>
+  </section>
+
+  <section>
+    <h2>Архиватор</h2>
+    <form method="GET" action="/api/archive" id="zipForm">
+      <div id="fileList">Загрузка…</div>
+      <button type="submit">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    const fmt = (b) => b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' КБ' : (b / 1024 / 1024).toFixed(2) + ' МБ';
+
+    async function loadMedia() {
+      const list = document.getElementById('mediaList');
+      const items = await (await fetch('/api/media')).json();
+      if (!items.length) list.innerHTML = '<li>Положите файл в папку media/</li>';
+      items.forEach((f) => {
+        const li = document.createElement('li');
+        li.textContent = `${f.name} (${fmt(f.size)})`;
+        li.onclick = () => play(f.name);
+        list.appendChild(li);
+      });
+    }
+
+    function play(name) {
+      const isVideo = /\.(mp4|webm)$/i.test(name);
+      const el = document.createElement(isVideo ? 'video' : 'audio');
+      el.controls = true;
+      el.src = '/api/stream/' + encodeURIComponent(name);
+      const box = document.getElementById('player');
+      box.innerHTML = '';
+      box.appendChild(el);
+      el.play().catch(() => {});
+    }
+
+    async function loadFiles() {
+      const box = document.getElementById('fileList');
+      const items = await (await fetch('/api/files')).json();
+      box.innerHTML = '';
+      items.forEach((f) => {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.name = 'files'; cb.value = f.name;
+        label.append(cb, ` ${f.name} (${fmt(f.size)})`);
+        box.appendChild(label);
+      });
+      if (!items.length) box.textContent = 'Папка files/ пуста';
+    }
+
+    loadMedia(); loadFiles();
+  </script>
+</body>
+</html>
